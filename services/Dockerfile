@@ -8,6 +8,10 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 COPY fakeco ./fakeco
+# The build's version, which every process of this image reports as service.version (fakeco/config.py). scripts/build-images.sh passes the
+# git commit; an image built without it reports 0.1.0.
+ARG FAKECO_BUILD_VERSION=""
+ENV FAKECO_BUILD_VERSION=$FAKECO_BUILD_VERSION
 USER 65534
 EXPOSE 8080
 ENTRYPOINT ["python", "-m"]
