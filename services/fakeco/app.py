@@ -60,11 +60,19 @@ class _CustomerContext:
             http.customer.reset(token)
 
 
+def release_version(stored):
+    """The service.version that the last release flag change stored (api.change_marker), while this process runs the build it was stored on.
+    Otherwise, as after a rollout to another build or before any release flag change, the build's own version (config.VERSION)."""
+    if isinstance(stored, dict) and stored.get("on") == config.VERSION and stored.get("version"):
+        return stored["version"]
+    return config.VERSION
+
+
 async def watch_version():
-    """Every process takes the service.version that the last release flag change stored (api.change_marker); none stored yet: the one in config."""
+    """Every process takes its service.version from release_version(): the one the last release flag change stored, or the build's own."""
     while True:
         try:
-            telemetry.set_version(await db.fetchval("SELECT value #>> '{}' FROM settings WHERE key = 'service_version'", quiet=True) or config.VERSION)
+            telemetry.set_version(release_version(await db.fetchval("SELECT value FROM settings WHERE key = 'service_version'", quiet=True)))
         except Exception:
             log.exception("could not read the service version")
         await asyncio.sleep(3)

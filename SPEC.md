@@ -26,7 +26,7 @@ Base path `/api`. Through the public web pod, every call also needs the demo gat
 
 ### 3.1 Session
 
-- `GET /api/config` → `{"service_name": "concierge-web", "version": "0.1.0", "otlp_path": "/otlp", "environment": "demo", "honeycomb_trace_url": null}`. `version` is `0.1.0` until a release flag changes, then its build id. `honeycomb_trace_url` is null or a template with `{trace_id}`; when set, show a "View trace" link next to every assistant message.
+- `GET /api/config` → `{"service_name": "concierge-web", "version": "0.1.0", "otlp_path": "/otlp", "environment": "demo", "honeycomb_trace_url": null}`. `version` is the `service.version` of the services (section 4): the build's git commit, or the build id of the last release flag change. `honeycomb_trace_url` is null or a template with `{trace_id}`; when set, show a "View trace" link next to every assistant message.
 - `GET /api/personas` → `{"customers": [Person], "staff": [Person]}`; `Person` is `{"id": "CUS-0001", "role": "customer", "name": "Dana Ruiz", "email": "dana.ruiz@example.com", "note": "12 holdings"}`. `customers` holds all 60. Whales have a `note` that begins with "Whale".
 - `POST /api/login` `{"user_id": "CUS-0001"}` → `{"token": "…", "user": Person}`.
 - `GET /api/me` → `Person` plus, for a customer, `"account_id": "ACC-0001"`.
@@ -117,6 +117,7 @@ The load generator signs in as the hidden operations person `SYS-loadgen` (not i
 ## 4. Telemetry conventions
 
 - Every service sends OTLP over HTTP to the collector (`OTEL_EXPORTER_OTLP_ENDPOINT`); the collector sends to Honeycomb. The browser sends OTLP/HTTP JSON to `/otlp/v1/traces` and `/otlp/v1/logs` (same origin) and propagates W3C `traceparent` on `/api` calls, so one trace runs from the click to the database.
+- `service.version` of every Python service and the load generator is the git commit of its build: `scripts/build-images.sh` bakes it into the services image as `FAKECO_BUILD_VERSION`, with `-dirty-<UTC time>` when `services/` has changes that are not committed. An image built without it reports `0.1.0`. A release flag change replaces it with a random build id on every process of the same build; a rollout to another build goes back to that build's commit. The browser takes `service.version` from `GET /api/config`.
 - Browser resource: `service.name` `concierge-web`. Put `app.customer.id` and `app.customer.name` (or `app.staff.id`), `app.persona.role` and `session.id` on every browser span. The span of a chat send is named `POST /api/chat` like the others, with `app.chat.chip` true or false.
 - Agent spans follow the simulator in `concierge/`: `invoke_agent <Agent>`, `execute_event_loop_cycle`, `chat <model>`, `execute_tool <tool>`, with `gen_ai.*` attributes; `gen_ai.conversation.id` only on agent, cycle, model and tool spans. Evaluation results are log records named `gen_ai.evaluation.result` and never set `gen_ai.operation.name`.
 - Queue spans: `publish <queue>` (PRODUCER) and `process <queue>` (CONSUMER, a new trace linked to the producer) with `messaging.*`, `queue.*` and `ticket.id`.

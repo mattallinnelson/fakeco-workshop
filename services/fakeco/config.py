@@ -1,7 +1,7 @@
 """Settings and the list of services. Everything comes from the environment; nothing is read at import time except defaults."""
 import os
 
-VERSION = "0.1.0"
+VERSION = os.environ.get("FAKECO_BUILD_VERSION") or "0.1.0"   # service.version: the git commit that scripts/build-images.sh bakes into the image
 MODEL = os.environ.get("FAKECO_MODEL_NAME", "claude-haiku-4-5-20251001")   # the model of every agent that FAKECO_AGENT_MODELS does not name
 PROVIDER = "anthropic"
 CONTEXT_LIMIT_TOKENS = 200_000
