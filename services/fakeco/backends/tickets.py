@@ -3,7 +3,7 @@ from fastapi import Request
 from opentelemetry import trace
 from pydantic import BaseModel
 
-from .. import db, tickets
+from .. import customers, db, tickets
 from ..app import ApiError, create_app, who
 from ..http import call
 
@@ -45,10 +45,12 @@ def build():
 
     @app.put("/v1/tickets/{ticket_id}")
     async def update(ticket_id: str, body: State):
-        n = await db.execute("UPDATE tickets SET state = %s, attempt = coalesce(%s, attempt), reason = %s, updated_at = now() WHERE id = %s", body.state, body.attempt, body.reason, ticket_id)
-        if not n:
+        t = await db.fetchrow("UPDATE tickets SET state = %s, attempt = coalesce(%s, attempt), reason = %s, updated_at = now() WHERE id = %s RETURNING customer_id, account_id",
+                              body.state, body.attempt, body.reason, ticket_id)
+        if not t:
             raise ApiError(404, "not_found", f"no ticket {ticket_id}")
-        trace.get_current_span().set_attributes({"ticket.id": ticket_id, "ticket.state": body.state})
+        # who the ticket is for comes from its record, because an update from a queue worker may carry no customer headers
+        trace.get_current_span().set_attributes({"ticket.id": ticket_id, "ticket.state": body.state, "account.id": t["account_id"], **await customers.attrs(t["customer_id"])})
         return {"ok": True}
 
     return app
