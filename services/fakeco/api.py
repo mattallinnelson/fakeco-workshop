@@ -275,10 +275,12 @@ async def health():
 
 async def change_marker(flag, at):
     """The Honeycomb marker of a flag change, on or off: a release flag looks like a release ("deploy <build id>"), any other like a configuration change.
-    A release flag also makes the build id the service.version of every service (they read it from the settings table, see app.watch_version)."""
+    A release flag also makes the build id the service.version of every service that runs the same build (they read it from the settings table,
+    see app.watch_version). A rollout to another build leaves it behind."""
     if flag in RELEASE_FLAGS:
         build = secrets.token_hex(4)[:7]
-        await db.execute("INSERT INTO settings VALUES ('service_version', %s) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", db.J(build), quiet=True)
+        await db.execute("INSERT INTO settings VALUES ('service_version', %s) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+                         db.J({"version": build, "on": config.VERSION}), quiet=True)
         telemetry.set_version(build)
         await honeycomb.marker(f"deploy {build}", "deploy", at)
     else:
